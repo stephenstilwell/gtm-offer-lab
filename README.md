@@ -22,9 +22,10 @@ Copy the contents of `dist/` to `offer-lab/` under the existing Pages publishing
 
 ### Dedicated project repository
 
-1. Push this project to a GitHub repository with a `main` branch.
-2. Under **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source.
-3. From **Actions**, run **Deploy Offer Lab to GitHub Pages**. The workflow runs the model tests before publishing `dist/`. Open the URL shown in the deployment job. [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+Push this project to a GitHub repository with a `main` branch. Under **Settings → Pages → Build and deployment**, use either source.
+
+- **Deploy from a branch** with `main` and `/(root)`. The root entry point opens the app in `dist/`.
+- **GitHub Actions** and then run **Deploy Offer Lab to GitHub Pages** manually from **Actions**. The workflow runs the model tests and publishes the app at the project URL. [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 
 Use the workspace JSON export and import to move saved offers between hosting origins. All app assets use relative URLs, and section navigation uses URL fragments.
 
