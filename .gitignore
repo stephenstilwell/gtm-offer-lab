@@ -1,0 +1,4 @@
+.qa/
+/.openai/hosting.json
+outputs/
+*.tar.gz
