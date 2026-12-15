@@ -76,3 +76,11 @@ npm run test:browser
 The smoke test creates an offer, updates the model, locks a plan, imports an event, reloads the workspace, verifies the offer brief, and checks mobile navigation. It saves screenshots under `.qa/`. Test each tracking export against a small CRM staging cohort before using it for a live decision.
 
 To verify a GitHub Pages subpath locally, start the server with `OFFER_LAB_BASE_PATH=offer-lab` and run the browser test with `OFFER_LAB_TEST_URL=http://127.0.0.1:4173/offer-lab/`.
+
+---
+
+**Built by Stephen Stilwell**
+
+GTM Engineering · Product Storytelling · Commercial Systems
+
+[Website](https://stephenstilwell.com/) · [LinkedIn](https://www.linkedin.com/in/stilwellstephen/) · [GitHub](https://github.com/stephenstilwell) · [GTM Workbench](https://gtm-workbench-beta.vercel.app/)
