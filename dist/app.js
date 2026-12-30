@@ -233,7 +233,8 @@ function unitSummary(input) {
 }
 
 function economicsPage(offer) {
-  return `${title('Unit economics', 'Price the front-end offer and model the economics of continuation.')}
+  const api = location.hostname.endsWith('.vercel.app') ? button('Automate pricing', 'pricing-api') : '';
+  return `${title('Unit economics', 'Price the front-end offer and model the economics of continuation.', api)}
     <div class="editor-grid"><section class="card form-card"><div class="card-heading"><div><h2>Model assumptions</h2><p>Enter per-customer amounts in USD.</p></div></div>
     <div class="form-grid">${economicFields.map(([key, label, help]) => field('economics', key, label, offer.economics[key], {
       type: 'number', bounds: economicBounds[key], help, whole: ['months', 'capacity', 'projectedWins'].includes(key)
@@ -422,12 +423,53 @@ function exportBrief(offer) {
   download('offer-brief.md', `# ${offer.name}\n\n${offer.demo ? 'Example offer with illustrative data.\n\n' : ''}${sections.join('\n\n')}\n`, 'text/markdown');
 }
 
+import { seal, unseal } from './backup.js';
+
+function backupDialog(restore) {
+  showDialog(restore ? 'Open encrypted backup' : 'Create encrypted backup', `
+    <form data-form="${restore ? 'unlock' : 'protect'}">
+    <p>${restore ? 'Select a .offer file. Review the offer count before replacing your local workspace.' :
+      'Transfer the downloaded file to another device. Keep the passphrase separately. A lost passphrase cannot be recovered.'}</p>
+    ${restore ? '<div class="field"><label for="backup-file">Backup file</label><input required type="file" id="backup-file" name="backup" accept=".offer"></div>' : ''}
+    <div class="field"><label for="passphrase">Passphrase · at least 12 characters</label>
+    <input required minlength="12" type="password" autocomplete="${restore ? 'current-password' : 'new-password'}" name="passphrase" id="passphrase"></div>
+    ${restore ? '' : '<div class="field"><label for="repeat">Repeat passphrase</label><input required type="password" autocomplete="new-password" name="repeat" id="repeat"></div>'}
+    <p role="alert"></p><div class="dialog-actions"><button class="button primary" type="submit">${restore ? 'Unlock backup' : 'Download backup'}</button></div></form>`);
+}
+
+async function transfer(form, restore) {
+  const fields = new FormData(form);
+  const password = fields.get('passphrase');
+  const submit = form.querySelector('[type=submit]');
+  submit.disabled = true;
+  try {
+    if (restore) {
+      const data = restoreWorkspace(await unseal(fields.get('backup'), password));
+      if (!form.isConnected || !form.closest('dialog').open) return;
+      pendingImport = data;
+      showDialog('Replace this workspace?', `<p>The backup contains ${data.offers.length} offer(s). This replaces all offers and results in this browser. Restored data uses ordinary local browser storage.</p>
+        <div class="dialog-actions">${button('Replace workspace', 'confirm-import', {kind:'primary'})}</div>`);
+    } else {
+      if (password !== fields.get('repeat')) throw Error('Passphrases must match.');
+      const file = await seal(workspace, password);
+      if (!form.isConnected || !form.closest('dialog').open) return;
+      download('offer-lab.offer', file, file.type);
+      form.closest('dialog').close();
+    }
+  } catch (error) {
+    form.querySelector('[role=alert]').textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+}
+
 function showDialog(title, content, opener = document.activeElement) {
   const dialog = document.querySelector('#workspace-dialog');
   const alreadyOpen = dialog.open;
   if (!alreadyOpen) dialogOpener = opener;
   dialog.innerHTML = `<div class="dialog-heading"><h2 id="dialog-title">${escape(title)}</h2><button class="icon-button" type="button" aria-label="Close dialog" data-action="close">${icon('close')}</button></div>${content}`;
   dialog.onclose = () => {
+      dialog.querySelectorAll('input[type=password]').forEach(field => { field.value = ''; });
     pendingImport = undefined;
     pendingEvents = undefined;
     dialogOpener?.focus();
@@ -460,8 +502,19 @@ function action(action) {
     case 'close': document.querySelector('dialog').close(); break;
     case 'manage': showDialog('Manage workspace', `<div class="manage-actions">
       ${button('Rename current offer', 'rename')}${button('Export workspace JSON', 'export-workspace', { glyph: 'download' })}
-      ${button('Import workspace JSON', 'import-workspace')}</div>
+      ${button('Import workspace JSON', 'import-workspace')}
+      ${button('Create encrypted backup', 'protect')}${button('Open encrypted backup', 'unlock')}</div>
       <p>Offers and results are stored in this browser. Export a backup to transfer or share your workspace.</p>`); break;
+    case 'protect': case 'unlock': backupDialog(action === 'unlock'); break;
+    case 'pricing-api': {
+      const endpoint = location.origin + '/api/economics';
+      const input = Object.fromEntries(Object.keys(economicBounds).map(key => [key, offer.economics[key]]));
+      showDialog('Automate pricing', `<p>Send up to 100 pricing scenarios from your workflow. Each result includes contribution, margin, maximum acquisition cost and a capacity check, in request order.</p>
+        <div class="field"><label for="endpoint">POST endpoint</label><input id="endpoint" readonly value="${escape(endpoint)}"></div>
+        <div class="field"><label for="payload">JSON body using current assumptions</label><textarea id="payload" readonly rows="12">${escape(JSON.stringify([input], null, 2))}</textarea></div>
+        <p>Set Content-Type to application/json. This preview stays local. Send numeric assumptions only, without customer details.</p>`);
+      break;
+    }
     case 'export-brief': exportBrief(offer); break;
     case 'export-tracking': download('experiment-tracking.json', JSON.stringify(trackingSpec(offer, experiment), null, 2), 'application/json'); break;
     case 'export-workspace': download('offer-lab-workspace.json', JSON.stringify(workspace, null, 2), 'application/json'); break;
@@ -584,6 +637,10 @@ app.addEventListener('submit', event => {
   const kind = event.target.dataset.form;
   if (!kind) return;
   event.preventDefault();
+  if (kind === 'protect' || kind === 'unlock') {
+    transfer(event.target, kind === 'unlock');
+    return;
+  }
   const input = event.target.querySelector('#record-name');
   const name = input.value.trim();
   if (!name) { input.value = ''; input.reportValidity(); return; }
